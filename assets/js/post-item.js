@@ -1,7 +1,25 @@
-import { db, collection, addDoc } from "./firebase-config.js";
+import {
+  db,
+  auth,
+  collection,
+  addDoc,
+  onAuthStateChanged
+} from "./firebase-config.js";
 
 const DEFAULT_IMAGE =
   "https://images.unsplash.com/photo-1581291518857-4e27b48ff24e?auto=format&fit=crop&w=500&q=80";
+
+let currentUser = null;
+
+// Login check: bina login ke post page nahi khulega
+onAuthStateChanged(auth, (user) => {
+  if (!user) {
+    alert("Item post karne ke liye pehle login karein.");
+    window.location.href = "login.html";
+    return;
+  }
+  currentUser = user;
+});
 
 document.addEventListener("DOMContentLoaded", () => {
   if (typeof lucide !== "undefined") {
@@ -25,6 +43,11 @@ const submitBtn = document.getElementById("submitBtn");
 if (form) {
   form.addEventListener("submit", async (e) => {
     e.preventDefault();
+
+    if (!currentUser) {
+      window.location.href = "login.html";
+      return;
+    }
 
     const title = document.getElementById("title").value.trim();
     const college = document.getElementById("college").value;
@@ -51,6 +74,7 @@ if (form) {
         description,
         sellerName,
         sellerWhatsApp,
+        sellerUid: currentUser.uid,
         createdAt: new Date().toISOString()
       });
 
