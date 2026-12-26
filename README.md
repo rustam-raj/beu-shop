@@ -6,6 +6,9 @@ BEU Shop connects outgoing seniors with incoming juniors to trade, sell, or dona
 
 ---
 
+Visit to the website :-
+ https://rustam-raj.github.io/beu-shop/
+
 ## ✨ Features
 
 - **38 Campus Filtering:** Filter listings by individual BEU colleges (e.g., BCE Bhagalpur, MIT Muzaffarpur, GEC Vaishali) to enable direct hand-to-hand transactions without shipping hassles.
