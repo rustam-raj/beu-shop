@@ -1,10 +1,14 @@
 import {
   db,
+  auth,
   collection,
   getDocs,
   query,
   where,
-  orderBy
+  orderBy,
+  doc,
+  deleteDoc,
+  onAuthStateChanged
 } from "./firebase-config.js";
 
 const DEFAULT_IMAGE =
@@ -14,13 +18,15 @@ const productGrid = document.getElementById("productGrid");
 const collegeFilter = document.getElementById("collegeFilter");
 const itemCount = document.getElementById("itemCount");
 
+let currentUser = null;
+
 function escapeHtml(text) {
   const div = document.createElement("div");
   div.textContent = text ?? "";
   return div.innerHTML;
 }
 
-function createProductCard(item) {
+function createProductCard(item, docId) {
   const isFree = item.isFree || Number(item.price) === 0;
   const title = escapeHtml(item.title || "Untitled Item");
   const college = escapeHtml(item.college || "BEU Campus");
@@ -28,6 +34,8 @@ function createProductCard(item) {
   const description = escapeHtml(item.description || "Campus handover available.");
   const sellerName = escapeHtml(item.sellerName || "Student");
   const imageUrl = item.imageUrl || DEFAULT_IMAGE;
+
+  const isOwner = currentUser && item.sellerUid && currentUser.uid === item.sellerUid;
 
   const waMessage = `Hi ${item.sellerName || ""}, maine BEU Shop par aapka item '${item.title || ""}' dekha. Kya yeh available hai?`;
   const waLink = `https://wa.me/91${item.sellerWhatsApp}?text=${encodeURIComponent(waMessage)}`;
@@ -68,17 +76,52 @@ function createProductCard(item) {
         <span class="text-xs font-medium text-slate-800 truncate block">${sellerName}</span>
       </div>
 
-      <a
-        href="${waLink}"
-        target="_blank"
-        rel="noopener noreferrer"
-        class="inline-flex items-center gap-1.5 text-xs font-medium bg-emerald-50 text-emerald-700 border border-emerald-200 hover:bg-emerald-100 px-3 py-1.5 rounded-md transition-colors shrink-0"
-      >
-        <i data-lucide="message-circle" class="w-3.5 h-3.5"></i>
-        WhatsApp
-      </a>
+      <div class="flex items-center gap-1.5 shrink-0">
+        ${
+          isOwner
+            ? `<button
+                type="button"
+                data-delete-id="${docId}"
+                class="delete-btn inline-flex items-center gap-1 text-xs font-medium bg-red-50 text-red-600 border border-red-200 hover:bg-red-100 px-2.5 py-1.5 rounded-md transition-colors"
+              >
+                <i data-lucide="trash-2" class="w-3.5 h-3.5"></i>
+                Delete
+              </button>`
+            : `<a
+                href="${waLink}"
+                target="_blank"
+                rel="noopener noreferrer"
+                class="inline-flex items-center gap-1.5 text-xs font-medium bg-emerald-50 text-emerald-700 border border-emerald-200 hover:bg-emerald-100 px-3 py-1.5 rounded-md transition-colors"
+              >
+                <i data-lucide="message-circle" class="w-3.5 h-3.5"></i>
+                WhatsApp
+              </a>`
+        }
+      </div>
     </div>
   `;
+
+  if (isOwner) {
+    const deleteBtn = card.querySelector(".delete-btn");
+    deleteBtn.addEventListener("click", async () => {
+      const confirmed = confirm(`"${item.title || "Is item"}" ko delete karna hai?`);
+      if (!confirmed) return;
+
+      deleteBtn.disabled = true;
+      deleteBtn.textContent = "Deleting...";
+
+      try {
+        await deleteDoc(doc(db, "products", docId));
+        loadItems(collegeFilter ? collegeFilter.value : "ALL");
+      } catch (error) {
+        console.error("Delete error:", error);
+        alert("Delete nahi ho paya: " + error.message);
+        deleteBtn.disabled = false;
+        deleteBtn.innerHTML = `<i data-lucide="trash-2" class="w-3.5 h-3.5"></i> Delete`;
+        if (typeof lucide !== "undefined") lucide.createIcons();
+      }
+    });
+  }
 
   return card;
 }
@@ -121,7 +164,7 @@ async function loadItems(selectedCollege = "ALL") {
     }
 
     snapshot.forEach((docSnap) => {
-      productGrid.appendChild(createProductCard(docSnap.data()));
+      productGrid.appendChild(createProductCard(docSnap.data(), docSnap.id));
     });
 
     if (typeof lucide !== "undefined") {
@@ -143,4 +186,8 @@ if (collegeFilter) {
   });
 }
 
-loadItems();
+// Login status ke hisaab se items load karo taaki owner ko Delete button dikhe
+onAuthStateChanged(auth, (user) => {
+  currentUser = user;
+  loadItems(collegeFilter ? collegeFilter.value : "ALL");
+});
